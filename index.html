@@ -106,7 +106,10 @@ section:has(#total){
   section{padding:19px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body.ro section:nth-of-type(1),body.ro section:nth-of-type(6),body.ro #log button,body.ro #plan button:not(.on){display:none}
+body.ro #people button,body.ro #fines button,body.ro #plan button{pointer-events:none}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <claude-header><b>Kurskasse Erdkunde LK</b></claude-header>
@@ -142,14 +145,24 @@ NAMES.forEach(n=>$("who").add(new Option(n,n)));
 FINES.forEach((f,i)=>$("what").add(new Option(f[0]+" – "+eur(f[1]),i)));
 $("month").value=thisMonth();
 
+const sb=supabase.createClient("https://llhiowdyvlsbvpzcmunr.supabase.co/rest/v1/","sb_publishable_Im3_QsuMzcjiuZ7Os6Grmg_RMqGbbxs");
+const ADMIN=location.hash==="#admin";
+if(!ADMIN)document.body.classList.add("ro");
+let pin=ADMIN?prompt("PIN"):null;
+
 async function save(id,data){
-  if(!ready)return false;
-  try{
-    if(db){const ref=db.doc("eintraege/"+id); data?await ref.set(data):await ref.delete();}
-    else{data?items[id]=data:delete items[id]; localStorage.setItem("kasse",JSON.stringify(items)); render();}
-    return true;
-  }catch(e){$("info").textContent="Speichern hat nicht geklappt. Hast du Schreibrechte?";return false}
+  if(!ready||!ADMIN)return false;
+  const {error}=await sb.rpc("schreibe",{pin,eid:id,d:data});
+  if(error){$("info").textContent="Nicht gespeichert: "+error.message;return false}
+  await load();return true;
 }
+async function load(){
+  const {data,error}=await sb.from("eintraege").select("id,data").limit(5000);
+  if(error){$("info").textContent="Kasse konnte nicht geladen werden.";return}
+  items={};data.forEach(r=>items[r.id]=r.data);
+  ready=true;$("info").textContent=ADMIN?"Bearbeiten möglich":"Nur Ansicht";render();
+}
+
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 function confirmDelete(btn,id){
@@ -263,14 +276,7 @@ function local(){
   try{items=JSON.parse(localStorage.getItem("kasse"))||{}}catch(e){}
   ready=true;$("info").textContent="Nur auf diesem Gerät gespeichert.";render();
 }
-(async()=>{
-  db=window.claude?await window.claude.use("db"):null;
-  if(!db){local();return}
-  db.collection("eintraege").limit(1000).onSnapshot(snap=>{
-    items={};snap.docs.forEach(d=>items[d.id]=d.data());
-    ready=true;$("info").textContent="Gemeinsame Kasse für alle mit Zugriff.";render();
-  },()=>$("info").textContent="Kasse konnte nicht geladen werden.");
-})();
+load();setInterval(load,15000);
 </script>
 </body>
 </html>
