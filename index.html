@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kurskasse Erdkunde LK</title>
+<meta name="claude:search" content="Kurskassen-App für Kaffee und Kuchen mit Kuchendienst-Plan und Tausch bei Krankheit. Monatsbeiträge abhaken, Strafen aus einem Strafenkatalog eintragen, Ausgaben erfassen und den Kassenstand sehen.">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f3f6ff;
+  --card:#ffffff;
+  --fg:#172554;
+  --mut:#64748b;
+  --ac:#4f46e5;
+  --on:#ffffff;
+  --line:#e2e8f0;
+  --teal:#0f9f8f;
+  --pink:#ec4899;
+  --orange:#f59e0b;
+  --shadow:0 10px 28px rgba(30,41,90,.08);
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px)
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse at top left,rgba(129,140,248,.22),transparent 38%),
+    radial-gradient(ellipse at top right,rgba(45,212,191,.16),transparent 34%),
+    var(--bg);
+  color:var(--fg);
+  font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
+}
+claude-header{
+  display:block;
+  padding:28px 18px 34px;
+  color:#fff;
+  text-align:center;
+  font-size:1.35rem;
+  font-weight:800;
+  letter-spacing:-.03em;
+  background:linear-gradient(120deg,#4338ca 0%,#6366f1 48%,#0d9488 100%);
+  border-radius:0 0 28px 28px;
+  box-shadow:0 12px 30px rgba(79,70,229,.22)
+}
+claude-header b{display:inline-flex;align-items:center;gap:10px}
+claude-header b:before{content:"🌍";font-size:1.45rem}
+main{max-width:720px;margin:-14px auto 0;padding:0 14px 28px}
+section{
+  background:var(--card);
+  border:1px solid rgba(226,232,240,.9);
+  border-radius:18px;
+  padding:17px;
+  margin-bottom:14px;
+  box-shadow:var(--shadow)
+}
+section h2{font-size:1.02rem;margin:0 0 12px;font-weight:800;letter-spacing:-.015em}
+section h2:before{content:"";display:inline-block;width:7px;height:19px;border-radius:9px;background:linear-gradient(180deg,#818cf8,#14b8a6);vertical-align:-4px;margin-right:9px}
+select,input,button{
+  font:inherit;
+  color:var(--fg);
+  background:#f8faff;
+  border:1px solid #dbe3f1;
+  border-radius:11px;
+  padding:10px 12px;
+  max-width:100%;
+  transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease
+}
+select,input{width:100%;margin-bottom:9px}
+select:focus,input:focus{outline:none;border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.18)}
+button{cursor:pointer;font-weight:700}
+button:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(30,41,90,.1)}
+button:active{transform:translateY(0)}
+button.main,button.on{
+  background:linear-gradient(115deg,#4f46e5,#0f9f8f);
+  color:#fff;border-color:transparent
+}
+button.on{background:linear-gradient(115deg,#0f9f8f,#14b8a6)}
+.row{
+  display:flex;gap:8px;align-items:center;justify-content:space-between;
+  border-top:1px solid #edf1f7;padding:10px 0;flex-wrap:wrap
+}
+.row span{flex:1;min-width:0}
+small{color:var(--mut);font-size:.82rem}
+#plan .row span{flex-basis:100%;font-weight:650}
+#plan button{font-size:.82rem;padding:7px 10px}
+summary{cursor:pointer;color:#4338ca;font-weight:750}
+summary h2{display:inline;margin:0}
+#total{
+  font-size:2.35rem;font-weight:850;letter-spacing:-.045em;
+  color:#0f9f8f;margin:3px 0
+}
+section:has(#total){
+  background:linear-gradient(125deg,#eef2ff,#ecfdf5);
+  border-color:#c7d2fe
+}
+#info{display:block}
+#msg{display:inline-block;margin:8px 0 0}
+#fines .row b{color:#d97706}
+#log .row b{font-variant-numeric:tabular-nums;color:#0f766e}
+#log button{padding:5px 9px;color:#e11d48;background:#fff1f2;border-color:#fecdd3}
+@media(min-width:560px){
+  main{padding-left:18px;padding-right:18px}
+  section{padding:19px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body.ro section:nth-of-type(1),body.ro section:nth-of-type(6),body.ro #log button,body.ro #plan button:not(.on){display:none}
+body.ro #people button,body.ro #fines button,body.ro #plan button{pointer-events:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<claude-header><b>Kurskasse Erdkunde LK</b></claude-header>
+<main>
+<section><h2>Strafe eintragen</h2>
+<select id="who" aria-label="Name"></select>
+<select id="what" aria-label="Vergehen"></select>
+<button class="main" id="add">Eintragen</button> <small id="msg"></small></section>
+<section><small>Kassenstand</small><div id="total">–</div><small id="info">Lädt …</small></section>
+<section><details><summary><h2>Kuchendienst (jeden zweiten Mittwoch)</h2></summary><div id="plan"></div></details></section>
+<section><h2>Monatsbeitrag (1 €)</h2>
+<input type="month" id="month" aria-label="Monat"><div id="people"></div></section>
+<section><h2>Offene Strafen</h2><div id="fines"></div></section>
+<section><h2>Ausgabe</h2>
+<input id="exText" placeholder="Wofür? z. B. Kaffee">
+<input id="exEuro" inputmode="decimal" placeholder="Betrag in €">
+<button class="main" id="addEx">Speichern</button></section>
+<section><h2>Verlauf</h2><div id="log"></div></section>
+</main>
+<script>
+const NAMES=["Silas","Fabio","Milan","Leon","David","Tobi","Vici","Lilli","Jule","Yula","Iliama","Lina","Lea","Lotta","Lotta-Marieke","Fr. Köhler"];
+const CAKE=NAMES.filter(n=>n!=="Fr. Köhler");
+const PLAN=[["2027-01-13","Jule","Milan"],["2027-01-27","Lotta","David"],["2027-02-10","Lilli","Silas"],["2027-02-24","Yula","Lina"],["2027-03-10","Tobi","Lea"],["2027-04-07","Vici","Fabio"],["2027-04-21","Iliama","Lotta-Marieke"],["2027-05-05","Leon","Lilli"],["2027-05-19","Jule","Milan"],["2027-06-02","Lotta","David"],["2027-06-16","Iliama","Silas"],["2027-06-30","Yula","Lina"],["2027-07-14","Tobi","Lea"]];
+let sick=null;
+const FINES=[["Zu spät",20],["Atlas oder Material vergessen",10],["Dazwischengequatscht trotz Ermahnung",10],["Im Unterricht eingeschlafen",200],["Land und Kontinent verwechselt",20],["Getränk verschüttet",20],["Beitrag über zwei Wochen zu spät",20],["Kuchendienst vergessen (+ Kuchen nachholen)",200]];
+const $=id=>document.getElementById(id);
+const eur=c=>(c/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const now=new Date(), thisMonth=()=>now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+let items={}, db=null, ready=false;
+
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+NAMES.forEach(n=>$("who").add(new Option(n,n)));
+FINES.forEach((f,i)=>$("what").add(new Option(f[0]+" – "+eur(f[1]),i)));
+$("month").value=thisMonth();
+
+const sb=window.supabase.createClient("https://llhiowdyvlsbvpzcmunr.supabase.co","sb_publishable_Im3_QsuMzcjiuZ7Os6Grmg_RMqGbbxs");
+const ADMIN=location.hash==="#admin";
+if(!ADMIN)document.body.classList.add("ro");
+let pin=ADMIN?prompt("PIN"):null;
+
+async function save(id,data){
+  if(!ready||!ADMIN)return false;
+  const {error}=await sb.rpc("schreibe",{pin:pin,eid:id,d:data});
+  if(error){$("info").textContent="Nicht gespeichert: "+error.message;return false}
+  await load();return true;
+}
+async function load(){
+  const {data,error}=await sb.from("eintraege").select("id,data").limit(5000);
+  if(error){$("info").textContent="Kasse konnte nicht geladen werden: "+error.message;return}
+  items={};data.forEach(r=>items[r.id]=r.data);
+  ready=true;$("info").textContent=ADMIN?"Bearbeiten möglich":"Nur Ansicht";render();
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function confirmDelete(btn,id){
+  if(btn.dataset.sure){save(id,null);return}
+  btn.dataset.sure=1;btn.textContent="Sicher?";
+  setTimeout(()=>{delete btn.dataset.sure;btn.textContent="✕"},3000);
+}
+
+function plan(){
+  const p=PLAN.map(([date,...who])=>({date,who,notes:[]}));
+  p.forEach((day,i)=>{
+    Object.values(items).filter(e=>e.t==="k"&&e.date===day.date).sort((a,b)=>a.d-b.d).forEach(s=>{
+      const a=day.who.indexOf(s.n);
+      if(a<0||day.who.includes(s.sub))return;
+      day.who[a]=s.sub;day.notes.push(s.n+" krank, "+s.sub+" springt ein");
+      const later=p.slice(i+1).find(x=>x.who.includes(s.sub)&&!x.who.includes(s.n));
+      if(later){later.who[later.who.indexOf(s.sub)]=s.n;later.notes.push(s.n+" übernimmt für "+s.sub)}
+    });
+  });
+  return p;
+}
+
+function renderPlan(){
+  const p=plan();
+  $("plan").replaceChildren(...p.map((day,i)=>{
+    const row=el("div","","row"), done=items["g-"+day.date];
+    const text=el("span",day.date.split("-").reverse().join(".")+": "+(done?done.who:day.who).join(" und "));
+    day.notes.forEach(t=>text.append(document.createElement("br"),el("small",t)));
+    const ok=el("button",done?"Erledigt ✓":"Erledigt?",done?"on":"");
+    ok.onclick=()=>save("g-"+day.date,done?null:{t:"g",who:day.who,d:Date.now()});
+    row.append(text,ok);
+    if(done)return row;
+    day.who.forEach(n=>{
+      const b=el("button",n+" krank");
+      b.onclick=()=>{const next=p[i+1];sick={date:day.date,n,sub:next&&next.who.find(x=>!day.who.includes(x))};renderPlan()};
+      row.append(b);
+    });
+    if(sick&&sick.date===day.date){
+      const sel=document.createElement("select");sel.setAttribute("aria-label","Wer springt ein?");
+      CAKE.filter(x=>!day.who.includes(x)).forEach(x=>sel.add(new Option(x+" springt ein für "+sick.n,x)));
+      if(sick.sub)sel.value=sick.sub;else sick.sub=sel.value;
+      sel.onchange=()=>sick.sub=sel.value;
+      const go=el("button","Tauschen","main"), no=el("button","Abbrechen");
+      go.onclick=async()=>{const s=sick;sick=null;await save("k-"+s.date+"-"+NAMES.indexOf(s.n),{t:"k",date:s.date,n:s.n,sub:s.sub,d:Date.now()});renderPlan()};
+      no.onclick=()=>{sick=null;renderPlan()};
+      row.append(sel,go,no);
+    }
+    Object.entries(items).filter(([,e])=>e.t==="k"&&e.date===day.date).forEach(([id,e])=>{
+      const u=el("button","Tausch "+e.n+"/"+e.sub+" zurücknehmen");u.onclick=()=>save(id,null);row.append(u);
+    });
+    return row;
+  }));
+}
+
+function render(){
+  renderPlan();
+  const all=Object.entries(items);
+  let total=0;
+  all.forEach(([,e])=>{if(e.t==="a")total-=e.c;else if(e.p)total+=e.c});
+  $("total").textContent=eur(total);
+  const m=$("month").value||thisMonth();
+  $("people").replaceChildren(...NAMES.map((n,i)=>{
+    const row=el("div","","row");
+    row.append(el("span",n));
+    const id="b-"+m+"-"+i, paid=!!items[id];
+    const b=el("button",paid?"Beitrag ✓":"Beitrag offen",paid?"on":"");
+    b.onclick=()=>save(id,paid?null:{t:"b",n,x:"Beitrag "+m,c:100,m,d:Date.now(),p:true});
+    row.append(b);return row;
+  }));
+  const openFines=all.filter(([,e])=>e.t==="s"&&!e.p).sort((a,b)=>a[1].d-b[1].d);
+  const rows=[];
+  NAMES.forEach(n=>{
+    const mine=openFines.filter(([,e])=>e.n===n);
+    if(!mine.length)return;
+    const head=el("div","","row");
+    head.append(el("b",n+" · offen "+eur(mine.reduce((s,[,e])=>s+e.c,0))));
+    if(mine.length>1){const every=el("button","Alle bezahlt");every.onclick=()=>mine.forEach(([id,e])=>save(id,{...e,p:true}));head.append(every)}
+    rows.push(head);
+    mine.forEach(([id,e])=>{
+      const r=el("div","","row"), t=el("span",e.x+" ");
+      t.append(el("small",new Date(e.d).toLocaleDateString("de-DE")));
+      const pay=el("button",eur(e.c)+" bezahlt");
+      pay.onclick=()=>save(id,{...e,p:true});
+      r.append(t,pay);rows.push(r);
+    });
+  });
+  $("fines").replaceChildren(...(rows.length?rows:[el("small","Keine offenen Strafen.")]));
+  $("log").replaceChildren(...all.filter(([,e])=>"sba".includes(e.t)).sort((a,b)=>b[1].d-a[1].d).slice(0,50).map(([id,e])=>{
+    const row=el("div","","row"), text=el("span",(e.n?e.n+": ":"")+e.x+" ");
+    text.append(el("small",new Date(e.d).toLocaleDateString("de-DE")+(e.t==="s"?(e.p?" · bezahlt":" · offen"):"")));
+    const del=el("button","✕");del.setAttribute("aria-label","Löschen");del.onclick=()=>confirmDelete(del,id);
+    row.append(text,el("b",(e.t==="a"?"−":"")+eur(e.c)),del);return row;
+  }));
+}
+
+$("add").onclick=async()=>{
+  const n=$("who").value, [x,price]=FINES[$("what").value], m=thisMonth();
+  const used=Object.values(items).filter(e=>e.t==="s"&&e.n===n&&e.m===m).reduce((s,e)=>s+e.c,0);
+  const c=Math.min(price,200-used);
+  if(c<=0){$("msg").textContent=n+" hat die 2 € für diesen Monat erreicht.";return}
+  if(await save(newId(),{t:"s",n,x,c,m,d:Date.now(),p:false}))$("msg").textContent=n+": "+eur(c)+" eingetragen.";
+};
+$("addEx").onclick=async()=>{
+  const x=$("exText").value.trim(), c=Math.round(parseFloat($("exEuro").value.replace(",","."))*100);
+  if(!x||!(c>0)){$("info").textContent="Bitte Zweck und Betrag eingeben.";return}
+  if(await save(newId(),{t:"a",x,c,d:Date.now()})){$("exText").value=$("exEuro").value="";$("info").textContent="Ausgabe gespeichert."}
+};
+$("month").onchange=render;
+
+load();setInterval(load,15000);
+</script>
+</body>
+</html>
